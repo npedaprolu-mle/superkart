@@ -1,0 +1,52 @@
+
+name: MLOps Pipeline for SuperKart Sales Predictor
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Install dependencies
+      run: pip install -r superkart_project/github_actions/requirements.txt
+
+    - name: Configure Git (for huggingface_hub commits)
+      run |
+        git config --global user.email "actions@github.com"
+        git config --global user.name "GitHub Actions"
+
+    - name: Data Registration (Ensure raw data is present)
+      env:
+        HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        HF_USERNAME: ${{ secrets.HF_USERNAME }}
+      run: python superkart_project/model_building/data_register.py
+
+    - name: Data Preparation (Preprocess and upload to HF Dataset Hub)
+      env:
+        HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        HF_USERNAME: ${{ secrets.HF_USERNAME }}
+      run: python superkart_project/model_building/prep.py
+
+    - name: Model Training, Evaluation, and Registration (Upload to HF Model Hub)
+      env:
+        HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        HF_USERNAME: ${{ secrets.HF_USERNAME }}
+      run: python superkart_project/github_actions/train.py
+
+    - name: Model Deployment (Update Hugging Face Space)
+      env:
+        HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        HF_USERNAME: ${{ secrets.HF_USERNAME }}
+      run: python superkart_project/deployment/hosting_script.py
